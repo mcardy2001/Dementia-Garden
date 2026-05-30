@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Memory Garden — A Mindful Cognitive Check-In</title>
+<style>
+  :root{
+    --bg1:#f3f7ee; --bg2:#e7f0e0; --ink:#26352a; --muted:#6b7d6e;
+    --spring:#7cc6a6; --summer:#f0b450; --autumn:#e07a5f; --winter:#6a9cc4;
+    --card:#ffffff; --line:#d8e2d2; --accent:#3a8f6a; --accent-d:#2c6d50;
+    --gold:#c9962e;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    background:linear-gradient(160deg,var(--bg1),var(--bg2));
+    color:var(--ink); min-height:100vh; display:flex; align-items:center; justify-content:center;
+    padding:20px;
+  }
+  .frame{
+    width:100%; max-width:560px; background:var(--card); border-radius:22px;
+    box-shadow:0 18px 50px rgba(40,70,50,.16); overflow:hidden; position:relative;
+  }
+  .topbar{height:6px; background:linear-gradient(90deg,var(--spring),var(--summer),var(--autumn),var(--winter));}
+  .pad{padding:30px 30px 34px;}
+  h1{font-size:27px; letter-spacing:-.4px; margin-bottom:6px;}
+  h2{font-size:21px; margin-bottom:10px;}
+  .sub{color:var(--muted); font-size:15px; line-height:1.5;}
+  .leaf{font-size:40px; display:block; margin-bottom:8px;}
+  .season-tag{display:inline-block; font-size:12px; font-weight:700; letter-spacing:.8px;
+    text-transform:uppercase; padding:5px 12px; border-radius:30px; color:#fff; margin-bottom:14px;}
+  .btn{
+    display:inline-block; border:none; cursor:pointer; font-size:16px; font-weight:600;
+    padding:14px 26px; border-radius:14px; background:var(--accent); color:#fff;
+    transition:transform .08s ease, background .2s; margin-top:20px;
+  }
+  .btn:hover{background:var(--accent-d);} .btn:active{transform:scale(.97);}
+  .btn.ghost{background:transparent; color:var(--accent); border:2px solid var(--line);}
+  .btn:disabled{opacity:.4; cursor:default;}
+  .grid{display:grid; gap:12px; margin-top:22px;}
+  .cell{
+    aspect-ratio:1/1; border-radius:16px; background:var(--bg2); display:flex;
+    align-items:center; justify-content:center; font-size:34px; cursor:pointer;
+    user-select:none; border:2px solid transparent; transition:all .15s;
+  }
+  .cell:hover{border-color:var(--line);}
+  .cell.lit{background:var(--summer); transform:scale(1.05); box-shadow:0 6px 16px rgba(240,180,80,.5);}
+  .cell.picked{background:var(--accent); color:#fff;}
+  .cell.good{background:var(--spring); color:#fff;}
+  .cell.bad{background:var(--autumn); color:#fff;}
+  .flowers{display:flex; flex-wrap:wrap; gap:14px; justify-content:center; margin:24px 0;}
+  .flower{font-size:46px; padding:10px 14px; background:var(--bg2); border-radius:16px;}
+  .timer{font-variant-numeric:tabular-nums; font-weight:700; color:var(--muted); font-size:15px;}
+  .progress{display:flex; gap:6px; margin-bottom:18px;}
+  .seg{flex:1; height:6px; border-radius:4px; background:var(--line);}
+  .seg.on{background:var(--accent);}
+  .center{text-align:center;}
+  .recall-grid{display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin-top:20px;}
+  .gauge-wrap{text-align:center; margin:10px 0 4px;}
+  .scorebar{margin:14px 0;}
+  .scorebar .lab{display:flex; justify-content:space-between; font-size:14px; margin-bottom:5px;}
+  .track{height:11px; background:var(--bg2); border-radius:8px; overflow:hidden;}
+  .fill{height:100%; border-radius:8px; transition:width 1s ease;}
+  .lock{background:linear-gradient(160deg,#fff,#f4f8f0); border:2px dashed var(--line);
+    border-radius:16px; padding:22px; margin-top:22px; text-align:center; position:relative;}
+  .lock h3{font-size:18px; margin-bottom:6px;}
+  .price{font-size:30px; font-weight:800; color:var(--accent-d); margin:8px 0;}
+  .price small{font-size:15px; font-weight:500; color:var(--muted);}
+  .blurred{filter:blur(5px); opacity:.55; pointer-events:none; user-select:none;}
+  .disclaimer{font-size:12px; color:var(--muted); line-height:1.5; margin-top:22px;
+    border-top:1px solid var(--line); padding-top:14px;}
+  .feedback{font-size:15px; font-weight:600; min-height:22px; margin-top:14px;}
+  .pill{font-size:13px; color:var(--muted);}
+  .hidden{display:none;}
+  .fade{animation:fade .4s ease;}
+  @keyframes fade{from{opacity:0; transform:translateY(8px);} to{opacity:1; transform:none;}}
+</style>
+</head>
+<body>
+<div class="frame">
+  <div class="topbar"></div>
+  <div class="pad" id="stage"></div>
+</div>
+
+<script>
+/* ---------- Memory Garden: a 4-season cognitive check-in ---------- */
+const FLOWERS = ["🌷","🌻","🌹","🌼","🪻","🌸","🏵️","💐","🌺","🪷","🥀","🌾"];
+const stage = document.getElementById("stage");
+
+const state = {
+  plantedFlowers: [],     // Spring encoding set
+  corsi:{len:3, round:0, correct:0, total:0},
+  trail:{startTime:0, time:0, errors:0},
+  recall:{hits:0, falseAlarms:0},
+};
+
+function el(html){ stage.innerHTML = html; stage.classList.remove("fade"); void stage.offsetWidth; stage.classList.add("fade"); }
+function progress(step){ // step 0..4
+  let s=""; for(let i=0;i<4;i++) s+=`<div class="seg ${i<step?'on':''}"></div>`;
+  return `<div class="progress">${s}</div>`;
+}
+function sample(arr,n){ const c=[...arr]; const out=[]; while(out.length<n&&c.length){ out.push(c.splice(Math.floor(Math.random()*c.length),1)[0]); } return out; }
+
+/* ===================== WELCOME ===================== */
+function welcome(){
+  el(`
+    <span class="leaf">🌱</span>
+    <h1>Memory Garden</h1>
+    <p class="sub">A gentle, science-grounded check-in for your memory and thinking — disguised as tending a garden through four seasons. Takes about 4 minutes.</p>
+    <div style="margin-top:18px" class="sub">
+      🌸 <b>Spring</b> — plant &amp; remember your flowers<br>
+      ☀️ <b>Summer</b> — follow the stepping-stone path<br>
+      🍂 <b>Autumn</b> — harvest in order, against the clock<br>
+      ❄️ <b>Winter</b> — recall what you planted
+    </div>
+    <button class="btn" onclick="startSpring()">Enter the garden →</button>
+    <p class="disclaimer">Memory Garden is a wellness self-check, <b>not</b> a medical test and not a diagnosis. It draws on tasks used in cognitive research (Corsi block-tapping, trail-making, delayed recall) but cannot diagnose dementia or any condition. If you have concerns about memory or thinking, speak with a physician.</p>
+  `);
+}
+
+/* ===================== SPRING — encoding ===================== */
+function startSpring(){
+  state.plantedFlowers = sample(FLOWERS,5);
+  let secs=7;
+  el(`
+    ${progress(0)}
+    <span class="season-tag" style="background:var(--spring)">🌸 Spring · Planting</span>
+    <h2>Plant these five flowers</h2>
+    <p class="sub">Look closely and remember them. You'll be asked about them at the end of the year.</p>
+    <div class="flowers">${state.plantedFlowers.map(f=>`<div class="flower">${f}</div>`).join("")}</div>
+    <p class="center timer">Memorising… <span id="cd">${secs}</span>s</p>
+  `);
+  const iv=setInterval(()=>{ secs--; const c=document.getElementById("cd"); if(c)c.textContent=secs;
+    if(secs<=0){ clearInterval(iv); startSummer(); } },1000);
+}
+
+/* ===================== SUMMER — Corsi path (visuospatial WM) ===================== */
+function startSummer(){
+  state.corsi={len:3, round:0, correct:0, total:0};
+  el(`
+    ${progress(1)}
+    <span class="season-tag" style="background:var(--summer)">☀️ Summer · The Path</span>
+    <h2>Follow the stepping stones</h2>
+    <p class="sub">Watch the stones light up one by one, then tap them in the <b>same order</b>. The path grows longer each round.</p>
+    <button class="btn" onclick="corsiRound()">Show me the path →</button>
+  `);
+}
+function corsiRound(){
+  const seq=[]; while(seq.length<state.corsi.len){ const r=Math.floor(Math.random()*9); if(!seq.includes(r))seq.push(r); }
+  el(`
+    ${progress(1)}
+    <span class="season-tag" style="background:var(--summer)">☀️ Summer · The Path</span>
+    <h2>Watch carefully…</h2>
+    <p class="sub">Path length: ${state.corsi.len} stones · round ${state.corsi.round+1} of 4</p>
+    <div class="grid" style="grid-template-columns:repeat(3,1fr)" id="board">
+      ${Array.from({length:9},(_,i)=>`<div class="cell" data-i="${i}">🪨</div>`).join("")}
+    </div>
+    <p class="feedback" id="fb">Memorise the order…</p>
+  `);
+  const cells=[...document.querySelectorAll(".cell")];
+  let i=0;
+  const show=setInterval(()=>{
+    if(i>0) cells[seq[i-1]].classList.remove("lit");
+    if(i<seq.length){ cells[seq[i]].classList.add("lit"); i++; }
+    else{ clearInterval(show); setTimeout(()=>collectCorsi(seq,cells),350); }
+  },650);
+}
+function collectCorsi(seq,cells){
+  const picks=[];
+  document.getElementById("fb").textContent="Now tap the stones in order";
+  cells.forEach(c=>{
+    c.onclick=()=>{
+      const idx=+c.dataset.i; picks.push(idx); c.classList.add("picked"); c.textContent="●";
+      if(picks.length===seq.length){
+        cells.forEach(x=>x.onclick=null);
+        const ok=picks.every((v,k)=>v===seq[k]);
+        state.corsi.total++;
+        if(ok){ state.corsi.correct++; document.getElementById("fb").textContent="🌿 Perfect path!"; }
+        else{ document.getElementById("fb").textContent="That path drifted a little."; }
+        // adaptive: grow on success
+        state.corsi.round++;
+        if(ok && state.corsi.len<6) state.corsi.len++;
+        setTimeout(()=>{ state.corsi.round>=4 ? startAutumn() : corsiRound(); },900);
+      }
+    };
+  });
+}
+
+/* ===================== AUTUMN — trail making (speed/executive) ===================== */
+function startAutumn(){
+  el(`
+    ${progress(2)}
+    <span class="season-tag" style="background:var(--autumn)">🍂 Autumn · Harvest</span>
+    <h2>Harvest in order</h2>
+    <p class="sub">Tap the pumpkins from <b>1 to 12</b> as fast as you can, in order. Wrong taps cost you time. Ready?</p>
+    <button class="btn" onclick="trailGo()">Start harvest →</button>
+  `);
+}
+function trailGo(){
+  const positions=[]; // scatter 12 numbers in a 4x4-ish field without overlap
+  const slots=sample(Array.from({length:16},(_,i)=>i),12);
+  const nums=[...Array(12)].map((_,i)=>i+1);
+  el(`
+    ${progress(2)}
+    <span class="season-tag" style="background:var(--autumn)">🍂 Autumn · Harvest</span>
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <h2>Next: <span id="next">1</span></h2>
+      <span class="timer" id="clock">0.0s</span>
+    </div>
+    <div class="grid" style="grid-template-columns:repeat(4,1fr)" id="field">
+      ${Array.from({length:16},(_,i)=>{
+        const n=slots.indexOf(i);
+        return n===-1 ? `<div></div>` : `<div class="cell" data-n="${nums[n]}">🎃<sub style="font-size:13px">${nums[n]}</sub></div>`;
+      }).join("")}
+    </div>
+    <p class="feedback" id="fb"></p>
+  `);
+  state.trail={startTime:Date.now(), time:0, errors:0};
+  let expect=1;
+  const clk=setInterval(()=>{ document.getElementById("clock").textContent=((Date.now()-state.trail.startTime)/1000).toFixed(1)+"s"; },100);
+  document.querySelectorAll("#field .cell").forEach(c=>{
+    c.onclick=()=>{
+      const n=+c.dataset.n;
+      if(n===expect){
+        c.classList.add("good"); c.style.pointerEvents="none"; expect++;
+        if(expect<=12) document.getElementById("next").textContent=expect;
+        if(expect>12){
+          clearInterval(clk);
+          state.trail.time=(Date.now()-state.trail.startTime)/1000;
+          document.getElementById("fb").textContent="🧺 Harvest complete!";
+          setTimeout(startWinter,900);
+        }
+      } else {
+        state.trail.errors++;
+        c.classList.add("bad"); setTimeout(()=>c.classList.remove("bad"),250);
+        document.getElementById("fb").textContent="Not that one — keep counting up.";
+      }
+    };
+  });
+}
+
+/* ===================== WINTER — delayed recall ===================== */
+function startWinter(){
+  const distractors=sample(FLOWERS.filter(f=>!state.plantedFlowers.includes(f)),5);
+  const options=sample([...state.plantedFlowers,...distractors],10);
+  el(`
+    ${progress(3)}
+    <span class="season-tag" style="background:var(--winter)">❄️ Winter · Remembering</span>
+    <h2>Which did you plant in Spring?</h2>
+    <p class="sub">Tap the <b>five flowers</b> you planted at the start. Tap again to deselect.</p>
+    <div class="recall-grid" id="rg">
+      ${options.map(f=>`<div class="cell" data-f="${f}">${f}</div>`).join("")}
+    </div>
+    <p class="feedback" id="fb">0 of 5 chosen</p>
+    <button class="btn" id="done" disabled onclick="finishWinter()">See my garden's vitality →</button>
+  `);
+  const chosen=new Set();
+  document.querySelectorAll("#rg .cell").forEach(c=>{
+    c.onclick=()=>{
+      const f=c.dataset.f;
+      if(chosen.has(f)){ chosen.delete(f); c.classList.remove("picked"); }
+      else if(chosen.size<5){ chosen.add(f); c.classList.add("picked"); }
+      document.getElementById("fb").textContent=`${chosen.size} of 5 chosen`;
+      document.getElementById("done").disabled = chosen.size!==5;
+      state._chosen=chosen;
+    };
+  });
+}
+function finishWinter(){
+  const chosen=state._chosen;
+  state.recall.hits=[...chosen].filter(f=>state.plantedFlowers.includes(f)).length;
+  state.recall.falseAlarms=[...chosen].filter(f=>!state.plantedFlowers.includes(f)).length;
+  results();
+}
+
+/* ===================== RESULTS ===================== */
+function results(){
+  // --- domain sub-scores (0-100), simple transparent heuristics ---
+  const spatial = Math.round(100 * state.corsi.correct/Math.max(state.corsi.total,1));
+  const span = state.corsi.len; // reached span
+  const recall = Math.round(100 * Math.max(0,(state.recall.hits - state.recall.falseAlarms))/5);
+  // speed: 12 items, benchmark ~18s perfect; scale, penalise errors
+  const t=state.trail.time + state.trail.errors*2.5;
+  const speed = Math.max(5, Math.min(100, Math.round(100 - (t-15)*2.4)));
+  const composite = Math.round(0.34*recall + 0.33*spatial + 0.33*speed);
+
+  const band = composite>=80?["Flourishing","var(--spring)"]
+             : composite>=60?["Healthy bloom","var(--summer)"]
+             : composite>=40?["Worth nurturing","var(--autumn)"]
+             : ["Tend with care","var(--winter)"];
+
+  const bar=(label,val,color)=>`
+    <div class="scorebar">
+      <div class="lab"><span>${label}</span><span>${val}</span></div>
+      <div class="track"><div class="fill" style="width:0%;background:${color}" data-w="${val}"></div></div>
+    </div>`;
+
+  el(`
+    <span class="season-tag" style="background:${band[1]}">Garden Vitality Report</span>
+    <div class="gauge-wrap">
+      <div style="font-size:54px;font-weight:800;color:${band[1]};line-height:1">${composite}</div>
+      <div class="pill">Garden Vitality Index · <b style="color:${band[1]}">${band[0]}</b></div>
+    </div>
+    ${bar("🧠 Memory (delayed recall)",recall,"var(--winter)")}
+    ${bar("🗺️ Spatial working memory",spatial,"var(--summer)")}
+    ${bar("⚡ Processing speed",speed,"var(--autumn)")}
+    <p class="sub" style="margin-top:8px">You reached a stepping-stone span of <b>${span}</b> and harvested in <b>${state.trail.time.toFixed(1)}s</b> with ${state.trail.errors} misstep(s).</p>
+
+    <div class="lock">
+      <h3>🔓 Unlock your full Garden Report</h3>
+      <p class="sub">Track your index over time, get domain-by-domain trends, age-matched percentiles, and personalised brain-health activities.</p>
+      <div class="blurred" style="margin-top:12px">
+        ${bar("Percentile vs. your age group","73rd","var(--accent)")}
+        ${bar("6-month trend","▲ improving","var(--spring)")}
+        <p class="sub">Personalised plan: dual-task walking, spaced recall…</p>
+      </div>
+      <div class="price">$6.99 <small>/ month</small></div>
+      <button class="btn" onclick="alert('Demo only — this is where Stripe checkout would open.')">Start free 7-day trial</button>
+      <div class="pill" style="margin-top:8px">Cancel anytime</div>
+    </div>
+
+    <button class="btn ghost" onclick="welcome()">Play again</button>
+    <p class="disclaimer">This wellness self-check is not a medical device and does not diagnose dementia, mild cognitive impairment, or any condition. Scores can be affected by sleep, stress, mood, distraction, and the device you use. Persistent concerns about memory or thinking should be discussed with a qualified physician.</p>
+  `);
+  // animate bars
+  setTimeout(()=>document.querySelectorAll(".fill").forEach(f=>{ const w=f.dataset.w; f.style.width=(typeof w==='string'&&isNaN(w)?70:w)+"%"; }),120);
+}
+
+welcome();
+</script>
+</body>
+</html>
