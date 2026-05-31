@@ -307,20 +307,12 @@ function results(){
     ${bar("⚡ Processing speed",speed,"var(--autumn)")}
     <p class="sub" style="margin-top:8px">You reached a stepping-stone span of <b>${span}</b> and harvested in <b>${state.trail.time.toFixed(1)}s</b> with ${state.trail.errors} misstep(s).</p>
 
-    <div class="lock">
-      <h3>🔓 Unlock your full Garden Report</h3>
-      <p class="sub">Track your index over time, get domain-by-domain trends, age-matched percentiles, and personalised brain-health activities.</p>
-      <div class="blurred" style="margin-top:12px">
-        ${bar("Percentile vs. your age group","73rd","var(--accent)")}
-        ${bar("6-month trend","▲ improving","var(--spring)")}
-        <p class="sub">Personalised plan: dual-task walking, spaced recall…</p>
-      </div>
-      <div class="price">$6.99 <small>/ month</small></div>
-      <button class="btn" onclick="alert('Demo only — this is where Stripe checkout would open.')">Start free 7-day trial</button>
-      <div class="pill" style="margin-top:8px">Cancel anytime</div>
+    <div class="lock" style="border-style:solid">
+      <h3>🌿 Tend your garden again</h3>
+      <p class="sub">Scores naturally vary with sleep, mood, and focus. Playing now and then gives a fuller picture than any single visit.</p>
     </div>
 
-    <button class="btn ghost" onclick="welcome()">Play again</button>
+    <button class="btn" onclick="welcome()">Play again</button>
     <p class="disclaimer">This wellness self-check is not a medical device and does not diagnose dementia, mild cognitive impairment, or any condition. Scores can be affected by sleep, stress, mood, distraction, and the device you use. Persistent concerns about memory or thinking should be discussed with a qualified physician.</p>
   `);
   // animate bars
